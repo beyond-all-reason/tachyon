@@ -240,17 +240,16 @@ This example is only for demonstration purposes. We use the concepts as describe
 
 #### Errors
 
-Errors are returned as defined in [Section 5.2 of RFC 6749]. Some `error` values below are extension codes as allowed by [Section 8.5 of RFC 6749]. Clients must choose what to show the player from the `error` value only. The `error_description` is meant for logs: clients must not show it to the player or parse it.
+Errors are returned as defined in [Section 5.2 of RFC 6749], and standard error codes keep the meaning given there. For example, a server that doesn't offer Steam sign-in answers `unsupported_grant_type`, as described above. Clients must choose what to show the player from the `error` value only. The `error_description` is meant for logs: clients must not show it to the player or parse it.
 
-| `error`                             | Status | Meaning                                                            | Expected client reaction                       |
-| ----------------------------------- | ------ | ------------------------------------------------------------------ | ---------------------------------------------- |
-| `invalid_steam_ticket`              | 400    | The ticket was rejected: malformed, expired, or wrong identity     | Retry once with a new ticket                   |
-| `steam_account_banned`              | 400    | The Steam account is publisher-banned                              | Tell the player; don't retry                   |
-| `game_not_owned`                    | 400    | The Steam account doesn't own the game                             | Tell the player; don't retry                   |
-| `temporarily_unavailable`           | 503    | The server can't reach the Steam Web API                           | Back off and retry                             |
-| `unsupported_grant_type`            | 400    | The server doesn't offer Steam sign-in                             | Treat Steam sign-in as turned off              |
-| `invalid_scope` / `invalid_request` | 400    | Malformed request, e.g. unknown `client_id` or disallowed scope    | Client bug; log it                             |
-| `consent_required`                  | 400    | Reserved, see [Terms and Consent](#terms-and-consent-not-yet-specified) | —                     |
+The server also uses these Tachyon extension codes, as allowed by [Section 8.5 of RFC 6749]:
+
+| `error`                        | Status | Meaning                                                        | Expected client reaction       |
+| ------------------------------ | ------ | -------------------------------------------------------------- | ------------------------------ |
+| `invalid_steam_ticket`         | 400    | The ticket was rejected: malformed, expired, or wrong identity | Retry once with a new ticket   |
+| `tachyon_steam_account_banned` | 400    | The Steam account is publisher-banned                          | Tell the player; don't retry   |
+| `tachyon_game_not_owned`       | 400    | The Steam account doesn't own the game                         | Tell the player; don't retry   |
+| `tachyon_steam_unavailable`    | 503    | The server can't reach the Steam Web API                       | Back off and retry             |
 
 ### Account Linking
 
@@ -330,15 +329,16 @@ sequenceDiagram
 
 Errors use the same JSON shape as the token endpoint, defined in [Section 5.2 of RFC 6749], and the same rule applies: clients must not show or parse `error_description`.
 
-| `error`                   | Status | Meaning                                                                                                                       |
-| ------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `invalid_token`           | 401    | The Bearer token is invalid or expired, with a `WWW-Authenticate` header as defined in [RFC 6750]. Client renews it by token exchange and retries. |
-| `invalid_link_token`      | 400    | The link token is invalid or expired. Client asks the player to sign in again.                                               |
-| `same_account`            | 400    | Both tokens belong to the same account: the accounts are already linked.                                                     |
-| `account_already_linked`  | 400    | The link token's account is already associated with a different Steam ID.                                                    |
-| `link_refused`            | 403    | The server's policy refused the link, for example a cooldown or the moderation state of an account. The reason isn't detailed. |
-| `temporarily_unavailable` | 503    | Try again later.                                                                                                              |
+Errors about the Bearer token are returned as defined in [Section 3.1 of RFC 6750]. On `invalid_token` the client renews the Bearer token by token exchange and retries.
 
+The server also uses these Tachyon error codes:
+
+| `error`                          | Status | Meaning                                                                                                                       |
+| -------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `tachyon_invalid_link_token`     | 400    | The link token is invalid or expired. Client asks the player to sign in again.                                               |
+| `tachyon_same_account`           | 400    | Both tokens belong to the same account: the accounts are already linked.                                                     |
+| `tachyon_account_already_linked` | 400    | The link token's account is already associated with a different Steam ID.                                                    |
+| `tachyon_link_refused`           | 403    | The server's policy refused the link, for example a cooldown or the moderation state of an account. The reason isn't detailed. |
 ### Terms and Consent (not yet specified)
 
 A server may later require the player to accept terms before it creates an account or links accounts. The `consent_required` error is reserved for the token exchange for this purpose. How the client sends the acceptance will be defined in a later version of this document.
@@ -366,6 +366,7 @@ Servers may also implement alternative authorization flows for Bots. One example
 [Section 8.5 of RFC 6749]: https://tools.ietf.org/html/rfc6749#section-8.5
 <!-- RFC 6750 - The OAuth 2.0 Authorization Framework: Bearer Token Usage -->
 [RFC 6750]: https://tools.ietf.org/html/rfc6750
+[Section 3.1 of RFC 6750]: https://tools.ietf.org/html/rfc6750#section-3.1
 <!-- RFC 7009 - OAuth 2.0 Token Revocation -->
 [RFC 7009]: https://tools.ietf.org/html/rfc7009
 <!-- RFC 7523 - JSON Web Token (JWT) Profile for OAuth 2.0 Client Authentication and Authorization Grants -->
