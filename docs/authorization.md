@@ -50,6 +50,8 @@ OAuth2 allows clients to specify the scope of requested access, see [Section 3.3
 
 Clients that need the account's display name, for example for [Account Linking](#account-linking), must also request the `profile` scope, as defined in [Section 5.4 of OpenID Connect Core 1.0]. It grants access to the `preferred_username` claim of the [User Info](#user-info) endpoint.
 
+Clients that want a refresh token must request the `offline_access` scope, as defined in [Section 11 of OpenID Connect Core 1.0]. The server issues a refresh token only in the [Interactive for Native Clients](#interactive-for-native-clients) flow, and only when the authorization request included `offline_access`. Other flows never issue a refresh token, even if `offline_access` is requested.
+
 Client Authentication
 ---------------------
 
@@ -71,7 +73,7 @@ Servers should provide the generic public client registration. Different lobby i
 - `token_endpoint_auth_method`: `none`
 - `grant_types`: `authorization_code`, `refresh_token`, `urn:ietf:params:oauth:grant-type:token-exchange`
 - `response_types`: `code`
-- `scope`: `tachyon.lobby profile`
+- `scope`: `tachyon.lobby profile offline_access`
   - Server should reject access to any other scopes for the generic client
 
 It's recommended that any official lobbies use dedicated registration. Dedicated registration should be required to be able to access any other resources outside of the Tachyon lobby protocol endpoint.
@@ -107,7 +109,7 @@ Authorization Flows
 
 ### Interactive for Native Clients
 
-As outlined in the overview, native applications must use the flow as described in the [RFC 8252] for the interactive player sign in process. After the interactive flow is finished, the lobby should use the received refresh token to obtain new access tokens because access tokens have short expiration time.
+As outlined in the overview, native applications must use the flow as described in the [RFC 8252] for the interactive player sign in process. Because access tokens have short expiration time, the lobby should request the `offline_access` scope for the player's sign in and, after the interactive flow is finished, use the received refresh token to obtain new access tokens.
 
 #### Sequence
 
@@ -151,7 +153,7 @@ sequenceDiagram
 3. Client starts HTTP server listening on the random port on the loopback interface.
 4. Client opens server authorization page in the web browser, like:
 
-   `https://tachyon-server.example.com/oauth2/authorize?response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A37589%2Foauth2callback&client_id={client_id}&scope=tachyon.lobby%20profile&code_challenge_method=S256&code_challenge={code_challenge}`
+   `https://tachyon-server.example.com/oauth2/authorize?response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A37589%2Foauth2callback&client_id={client_id}&scope=tachyon.lobby%20profile%20offline_access&code_challenge_method=S256&code_challenge={code_challenge}`
 
 5. Server initiates the authentication flow for the user. Server can use any method it wants, for example:
 
@@ -179,7 +181,7 @@ sequenceDiagram
     redirect_uri=http://127.0.0.1:37589/oauth2callback
     ```
 
-11. Server validates the authorization code and PKCE code verifier, then returns the access token and refresh token.
+11. Server validates the authorization code and PKCE code verifier, then returns the access token and, because `offline_access` was requested, a refresh token.
 
 ### Non-Interactive for Native Clients
 
@@ -265,7 +267,7 @@ Both tokens must carry the `tachyon.lobby` scope. The account of the Bearer toke
 
 Before sending the link request, the client should ask the player to confirm it, naming both accounts. It gets their names by calling the [User Info](#user-info) endpoint once with each token, so both tokens should also carry the `profile` scope. If both calls return the same `sub`, the accounts are already linked and the client shouldn't offer the link.
 
-The interactive sign-in for the link token also returns a refresh token. The client must not keep it beyond the link, and should revoke it as described in [RFC 7009] once the link succeeds or is cancelled. It must not revoke it before sending the link request, since revoking a refresh token may also invalidate the link token.
+The client must not request the `offline_access` scope for the link token, since it only needs the link token for the link itself.
 
 On success the server answers `200` with an empty JSON object. Which of the two accounts survives the merge, and what carries over from the other, is defined by the server. The client can't tell which account survived, so it must discard both access tokens and sign in again with a fresh token exchange.
 
@@ -292,14 +294,13 @@ sequenceDiagram
    Player ->> Browser: Signs in to the existing account
    Browser ->> Client: Provides Auth Code to Loopback Server
    Client ->> Server: Requests Access Token (POST /token)
-   Server ->> Client: Provides Access Token B and a refresh token
+   Server ->> Client: Provides Access Token B
    Client ->> Server: Gets the account names with A and with B (GET userinfo endpoint)
    Server ->> Client: Provides both names
    Client ->> Player: Asks to confirm, e.g. "Link [name A] with [name B]?"
    Player ->> Client: Confirms
    Client ->> Server: Requests the link with A and B (POST account link endpoint)
    Server ->> Client: Link done
-   Client ->> Server: Revokes the refresh token (POST revocation endpoint)
    Note over Client: Discards A and B
    Client ->> Steam: Request a new Session Ticket
    Steam ->> Client: Provides Session Ticket
@@ -310,7 +311,7 @@ sequenceDiagram
 #### Example
 
 1. Client signs in through Steam as described in [Non-Interactive for Native Clients](#non-interactive-for-native-clients) and holds access token `A`.
-2. Player chooses to link an existing account. Client runs the [Interactive for Native Clients](#interactive-for-native-clients) flow and receives access token `B` and a refresh token.
+2. Player chooses to link an existing account. Client runs the [Interactive for Native Clients](#interactive-for-native-clients) flow without the `offline_access` scope and receives access token `B`.
 3. Client calls the user info endpoint with `A` and with `B`, and asks the player to confirm the link, naming both accounts.
 4. Client sends the link request to the account link endpoint:
 
@@ -324,7 +325,7 @@ sequenceDiagram
    ```
 
 5. Server validates both tokens, merges the accounts, revokes the tokens of the retired account, and answers `200` with `{}`.
-6. Client revokes the refresh token from step 2, discards `A` and `B`, requests a new Steam session ticket and exchanges it for an access token of the surviving account.
+6. Client discards `A` and `B`, requests a new Steam session ticket and exchanges it for an access token of the surviving account.
 
 #### Errors
 
@@ -389,5 +390,6 @@ Servers may also implement alternative authorization flows for Bots. One example
 [OpenID Connect Core 1.0, Section 5.3]: https://openid.net/specs/openid-connect-core-1_0.html#UserInfo
 [Section 5.1 of OpenID Connect Core 1.0]: https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims
 [Section 5.4 of OpenID Connect Core 1.0]: https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims
+[Section 11 of OpenID Connect Core 1.0]: https://openid.net/specs/openid-connect-core-1_0.html#OfflineAccess
 [OAuth 2.0 Security Best Current Practice]: https://datatracker.ietf.org/doc/html/draft-ietf-oauth-security-topics
 [OAuth 2.1 draft]: https://oauth.net/2.1/
