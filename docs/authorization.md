@@ -271,7 +271,7 @@ The client must not request the `offline_access` scope for the link token, since
 
 On success the server answers `200`. As in [Section 2.2 of RFC 7009], the client ignores the response body, since the status code carries all the information. Which of the two accounts survives the merge, and what carries over from the other, is defined by the server. The client can't tell which account survived, so it must discard both access tokens and sign in again with a fresh token exchange.
 
-The server must revoke all tokens of the retired account, so a stale token can't reach it. The server must not lose moderation records when it retires an account.
+The server must revoke all tokens of the retired account, so a stale token can't reach it.
 
 #### Sequence
 
