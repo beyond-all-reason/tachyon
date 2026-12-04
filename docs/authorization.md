@@ -48,6 +48,8 @@ Access Scopes
 
 OAuth2 allows clients to specify the scope of requested access, see [Section 3.3 of RFC 6749]. To access the Tachyon WebSocket endpoint, the client has to acquire the access token for the custom scope `tachyon.lobby`. Clients must explicitly request the `tachyon.lobby` scope in the authorization request to allow servers more easily fulfill roles other than those required by the Tachyon protocol.
 
+Clients that need the account's display name, for example for [Account Linking](#account-linking), must also request the `profile` scope, as defined in [Section 5.4 of OpenID Connect Core 1.0]. It grants access to the `preferred_username` claim of the [User Info](#user-info) endpoint.
+
 Client Authentication
 ---------------------
 
@@ -69,7 +71,7 @@ Servers should provide the generic public client registration. Different lobby i
 - `token_endpoint_auth_method`: `none`
 - `grant_types`: `authorization_code`, `refresh_token`, `urn:ietf:params:oauth:grant-type:token-exchange`
 - `response_types`: `code`
-- `scope`: `tachyon.lobby`
+- `scope`: `tachyon.lobby profile`
   - Server should reject access to any other scopes for the generic client
 
 It's recommended that any official lobbies use dedicated registration. Dedicated registration should be required to be able to access any other resources outside of the Tachyon lobby protocol endpoint.
@@ -82,23 +84,17 @@ To support signing out, clients and servers must implement the [RFC 7009] "OAuth
 User Info
 ---------
 
-The user info endpoint returns basic information about the account an access token belongs to. Its URL is published in the server metadata under `userinfo_endpoint`. The request and response follow the UserInfo endpoint of [OpenID Connect Core 1.0, Section 5.3], but only the claims below are required, and the server doesn't have to implement the rest of OpenID Connect.
+The user info endpoint returns claims about the account an access token belongs to. Its URL is published in the server metadata under `userinfo_endpoint`. The endpoint is the UserInfo endpoint defined in [OpenID Connect Core 1.0, Section 5.3], and requests, responses and errors follow that section. The server doesn't have to implement the rest of OpenID Connect.
 
-The client sends a `GET` request with the access token in the `Authorization` header as defined in [RFC 6750]. The token must carry the `tachyon.lobby` scope. The server answers `200` with a JSON object:
+The minimal set of claims a Tachyon server must return is:
 
-- `sub`: the account's unique ID, as a string.
-- `name`: the account's display name, as other players see it.
+- `sub`: the account's unique ID, as a string. Always returned.
+- `preferred_username`: the account's display name, as other players see it, as defined in [Section 5.1 of OpenID Connect Core 1.0]. Returned when the token grants the `profile` scope.
 
-An invalid or expired token gets a `401` with the `invalid_token` error and a `WWW-Authenticate` header, as defined in [RFC 6750].
-
-```http
-GET /oauth2/userinfo HTTP/1.1
-Host: tachyon-server.example.com
-Authorization: Bearer {access_token}
-```
+The server may return other claims depending on the scopes the token grants.
 
 ```json
-{ "sub": "1234", "name": "ExamplePlayer" }
+{ "sub": "1234", "preferred_username": "ExamplePlayer" }
 ```
 
 API Authorization
@@ -155,7 +151,7 @@ sequenceDiagram
 3. Client starts HTTP server listening on the random port on the loopback interface.
 4. Client opens server authorization page in the web browser, like:
 
-   `https://tachyon-server.example.com/oauth2/authorize?response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A37589%2Foauth2callback&client_id={client_id}&code_challenge_method=S256&code_challenge={code_challenge}`
+   `https://tachyon-server.example.com/oauth2/authorize?response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A37589%2Foauth2callback&client_id={client_id}&scope=tachyon.lobby%20profile&code_challenge_method=S256&code_challenge={code_challenge}`
 
 5. Server initiates the authentication flow for the user. Server can use any method it wants, for example:
 
@@ -233,7 +229,7 @@ This example is only for demonstration purposes. We use the concepts as describe
    ```ini
    client_id={client_id}
    grant_type=urn:ietf:params:oauth:grant-type:token-exchange
-   scope=tachyon.lobby
+   scope=tachyon.lobby profile
    requested_token_type=urn:ietf:params:oauth:token-type:access_token
    subject_token_type=urn:tachyon:oauth:token-type:steam_session_ticket
    subject_token={steam_session_ticket}
@@ -267,7 +263,7 @@ The request is sent to the endpoint published in the server metadata under `tach
 
 Both tokens must carry the `tachyon.lobby` scope. The account of the Bearer token must be associated with a Steam ID.
 
-Before sending the link request, the client should ask the player to confirm it, naming both accounts. It gets their names by calling the [User Info](#user-info) endpoint once with each token. If both calls return the same `sub`, the accounts are already linked and the client shouldn't offer the link.
+Before sending the link request, the client should ask the player to confirm it, naming both accounts. It gets their names by calling the [User Info](#user-info) endpoint once with each token, so both tokens should also carry the `profile` scope. If both calls return the same `sub`, the accounts are already linked and the client shouldn't offer the link.
 
 The interactive sign-in for the link token also returns a refresh token. The client must not keep it beyond the link, and should revoke it as described in [RFC 7009] once the link succeeds or is cancelled. It must not revoke it before sending the link request, since revoking a refresh token may also invalidate the link token.
 
@@ -388,5 +384,7 @@ Servers may also implement alternative authorization flows for Bots. One example
 [RFC 8693]: https://tools.ietf.org/html/rfc8693
 <!-- OpenID Connect Core 1.0 -->
 [OpenID Connect Core 1.0, Section 5.3]: https://openid.net/specs/openid-connect-core-1_0.html#UserInfo
+[Section 5.1 of OpenID Connect Core 1.0]: https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims
+[Section 5.4 of OpenID Connect Core 1.0]: https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims
 [OAuth 2.0 Security Best Current Practice]: https://datatracker.ietf.org/doc/html/draft-ietf-oauth-security-topics
 [OAuth 2.1 draft]: https://oauth.net/2.1/
