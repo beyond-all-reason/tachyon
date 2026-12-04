@@ -269,7 +269,7 @@ Before sending the link request, the client should ask the player to confirm it,
 
 The client must not request the `offline_access` scope for the link token, since it only needs the link token for the link itself.
 
-On success the server answers `200` with an empty JSON object. Which of the two accounts survives the merge, and what carries over from the other, is defined by the server. The client can't tell which account survived, so it must discard both access tokens and sign in again with a fresh token exchange.
+On success the server answers `200`. As in [Section 2.2 of RFC 7009], the client ignores the response body, since the status code carries all the information. Which of the two accounts survives the merge, and what carries over from the other, is defined by the server. The client can't tell which account survived, so it must discard both access tokens and sign in again with a fresh token exchange.
 
 The server must revoke all tokens of the retired account, so a stale token can't reach it. The server must not lose moderation records when it retires an account.
 
@@ -324,7 +324,7 @@ sequenceDiagram
    link_token={B}
    ```
 
-5. Server validates both tokens, merges the accounts, revokes the tokens of the retired account, and answers `200` with `{}`.
+5. Server validates both tokens, merges the accounts, revokes the tokens of the retired account, and answers `200`.
 6. Client discards `A` and `B`, requests a new Steam session ticket and exchanges it for an access token of the surviving account.
 
 #### Errors
@@ -371,6 +371,7 @@ Servers may also implement alternative authorization flows for Bots. One example
 [Section 3.1 of RFC 6750]: https://tools.ietf.org/html/rfc6750#section-3.1
 <!-- RFC 7009 - OAuth 2.0 Token Revocation -->
 [RFC 7009]: https://tools.ietf.org/html/rfc7009
+[Section 2.2 of RFC 7009]: https://tools.ietf.org/html/rfc7009#section-2.2
 <!-- RFC 7523 - JSON Web Token (JWT) Profile for OAuth 2.0 Client Authentication and Authorization Grants -->
 [RFC 7523]: https://tools.ietf.org/html/rfc7523
 <!-- RFC 7591 - OAuth 2.0 Dynamic Client Registration Protocol -->
