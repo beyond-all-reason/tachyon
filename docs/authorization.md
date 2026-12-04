@@ -269,9 +269,7 @@ Before sending the link request, the client should ask the player to confirm it,
 
 The client must not request the `offline_access` scope for the link token, since it only needs the link token for the link itself.
 
-On success the server answers `200`. As in [Section 2.2 of RFC 7009], the client ignores the response body, since the status code carries all the information. Which of the two accounts survives the merge, and what carries over from the other, is defined by the server. The client can't tell which account survived, so it must discard both access tokens and sign in again with a fresh token exchange.
-
-The server must revoke all tokens of the retired account, so a stale token can't reach it.
+On success the server answers `200`. As in [Section 2.2 of RFC 7009], the client ignores the response body, since the status code carries all the information. Which of the two accounts survives the merge, and what carries over from the other, is defined by the server. The client can't tell which account survived, so the server must revoke all access and refresh tokens of both accounts once the link succeeds. The client discards every token it holds for either account and signs in again with a fresh token exchange.
 
 #### Sequence
 
@@ -300,6 +298,7 @@ sequenceDiagram
    Client ->> Player: Asks to confirm, e.g. "Link [name A] with [name B]?"
    Player ->> Client: Confirms
    Client ->> Server: Requests the link with A and B (POST account link endpoint)
+   Note over Server: Revokes all tokens of both accounts
    Server ->> Client: Link done
    Note over Client: Discards A and B
    Client ->> Steam: Request a new Session Ticket
@@ -324,7 +323,7 @@ sequenceDiagram
    link_token={B}
    ```
 
-5. Server validates both tokens, merges the accounts, revokes the tokens of the retired account, and answers `200`.
+5. Server validates both tokens, merges the accounts, revokes all tokens of both accounts, and answers `200`.
 6. Client discards `A` and `B`, requests a new Steam session ticket and exchanges it for an access token of the surviving account.
 
 #### Errors
