@@ -240,16 +240,17 @@ This example is only for demonstration purposes. We use the concepts as describe
 
 #### Errors
 
-Errors are returned as defined in [Section 5.2 of RFC 6749], and standard error codes keep the meaning given there. For example, a server that doesn't offer Steam sign-in answers `unsupported_grant_type`, as described above. Clients must choose what to show the player from the `error` value only. The `error_description` is meant for logs: clients must not show it to the player or parse it.
+Errors are returned as defined in [Section 2.2.2 of RFC 8693], which builds on [Section 5.2 of RFC 6749], and standard error codes keep the meaning given there. For example, a server that doesn't offer Steam sign-in answers `unsupported_grant_type`, as described above, and a session ticket that is malformed, expired, or issued for another identity gets `invalid_request`. On `invalid_request` the client may retry once with a new ticket. Clients must choose what to show the player from the `error` value only. The `error_description` is meant for logs: clients must not show it to the player or parse it.
 
 The server also uses these Tachyon extension codes, as allowed by [Section 8.5 of RFC 6749]:
 
 | `error`                        | Status | Meaning                                                        | Expected client reaction       |
 | ------------------------------ | ------ | -------------------------------------------------------------- | ------------------------------ |
-| `invalid_steam_ticket`         | 400    | The ticket was rejected: malformed, expired, or wrong identity | Retry once with a new ticket   |
 | `tachyon_steam_account_banned` | 400    | The Steam account is publisher-banned                          | Tell the player; don't retry   |
 | `tachyon_game_not_owned`       | 400    | The Steam account doesn't own the game                         | Tell the player; don't retry   |
 | `tachyon_steam_unavailable`    | 503    | The server can't reach the Steam Web API                       | Back off and retry             |
+
+[Section 2.2.2 of RFC 8693] would have the ban and ownership rejections answered with `invalid_request`, but they have their own codes so the client can tell the player why sign-in failed.
 
 ### Account Linking
 
@@ -383,6 +384,7 @@ Servers may also implement alternative authorization flows for Bots. One example
 [Section 2 of RFC 8414]: https://tools.ietf.org/html/rfc8414#section-2
 <!-- RFC 8693 - OAuth 2.0 Token Exchange -->
 [RFC 8693]: https://tools.ietf.org/html/rfc8693
+[Section 2.2.2 of RFC 8693]: https://tools.ietf.org/html/rfc8693#section-2.2.2
 <!-- OpenID Connect Core 1.0 -->
 [OpenID Connect Core 1.0, Section 5.3]: https://openid.net/specs/openid-connect-core-1_0.html#UserInfo
 [Section 5.1 of OpenID Connect Core 1.0]: https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims
