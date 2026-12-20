@@ -9,4 +9,4 @@ You should only ever need to manually touch files under `src/`. Everything under
 
 ## AI Policy
 
-Refer to the [AI Usage Policy](AI_POLICY.md) if you used an AI to generate production code.
+Read the [AI Usage Policy](AI_POLICY.md) before using AI for code, text or any game content. AI-generated media is not accepted.
